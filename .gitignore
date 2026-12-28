@@ -21,6 +21,8 @@ db_data/
 # Node
 node_modules/
 package-lock.json
+# The theme's lockfile is tracked, so CI builds with the same versions (npm ci).
+!/wordpress/wp-content/themes/alegria/package-lock.json
 *.log
 
 # IDE and OS files

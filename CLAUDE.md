@@ -29,6 +29,10 @@ Everything is in `build.mjs`: esbuild for JS, Lightning CSS for CSS. There are n
 - **Build output is owned by root,** because the container builds it.
 - **CSS watching polls file mtimes** in `npm run dev`, because file events don't reliably cross the Docker bind mount.
 
+## Deployment
+
+`.github/workflows/deploy-theme.yml` deploys on every push to `main` (or by hand via "Run workflow"). It runs `npm ci` and `npm run build`, then mirrors the theme folder to the Plesk server over SFTP with `lftp` (`mirror --reverse --delete`; the chrooted shell has no rsync), leaving out `node_modules`, `package*.json` and `build.mjs`. Only the theme is deployed; plugins, uploads and the database are managed on the server. Connection details are repository secrets (`SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `THEME_PATH`); the workflow refuses a `THEME_PATH` that doesn't end in `/wp-content/themes/alegria`. The theme's `package-lock.json` is tracked so CI builds with the locked versions.
+
 ## Architecture
 
 **PHP.** `functions.php` only requires the files in `inc/`. These are plain hooks and functions with an `alegria_` prefix: no classes, no namespaces.
