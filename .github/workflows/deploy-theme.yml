@@ -1,0 +1,107 @@
+# Builds the theme and uploads it to the server over SFTP on every push to
+# main. Only the theme folder is deployed; WordPress core, plugins, uploads and
+# the database are managed on the server.
+#
+# The server's chrooted shell has no rsync, so the upload uses lftp's mirror
+# over SFTP, which needs nothing installed on the server.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   SSH_HOST         a hostname that resolves to the Plesk server, e.g.
+#                    test.stichtingalegria.com (the bare domain still
+#                    points at the old Wix site)
+#   SSH_USER         Plesk system user of the subscription
+#   SSH_PRIVATE_KEY  private half of a key made only for this deploy
+#   SSH_KNOWN_HOSTS  output of `ssh-keyscan <SSH_HOST>`
+#   THEME_PATH       absolute path of the theme folder as seen over SFTP,
+#                    ending in /wp-content/themes/alegria
+
+name: Deploy theme
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at the same time.
+concurrency:
+  group: deploy-theme
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wordpress/wp-content/themes/alegria
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: wordpress/wp-content/themes/alegria/package-lock.json
+
+      - name: Build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Check target path
+        # mirror --delete removes everything at the target that isn't in the
+        # theme, so refuse to run against anything but the theme folder.
+        env:
+          THEME_PATH: ${{ secrets.THEME_PATH }}
+        run: |
+          case "$THEME_PATH" in
+            /*/wp-content/themes/alegria) ;;
+            *) echo "THEME_PATH must be an absolute path ending in /wp-content/themes/alegria (no trailing slash)"; exit 1 ;;
+          esac
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload theme
+        # A fresh checkout gives every file a new mtime, so mirror re-uploads
+        # the whole theme each time; it is small enough for that. Each file is
+        # written under a temporary name and then renamed, so visitors never
+        # get a half-written file. Excluded files are neither uploaded nor
+        # deleted on the server.
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          THEME_PATH: ${{ secrets.THEME_PATH }}
+        run: |
+          lftp -c "
+            set net:max-retries 2;
+            set net:timeout 30;
+            set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes';
+            set xfer:use-temp-file yes;
+            open -u $SSH_USER, sftp://$SSH_HOST;
+            mirror --reverse --delete --verbose --parallel=4 \
+              --exclude-glob node_modules/ \
+              --exclude-glob package.json \
+              --exclude-glob package-lock.json \
+              --exclude-glob build.mjs \
+              --exclude-glob .gitignore \
+              --exclude-glob .DS_Store \
+              ./ $THEME_PATH/
+          "
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
