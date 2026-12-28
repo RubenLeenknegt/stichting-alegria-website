@@ -57,6 +57,17 @@
 	border-radius: 16px;
 }
 
+/*
+ * Laptop screens: at full container width the 16:9 image fills most of the
+ * viewport. Cap its height at about 65% of the viewport and centre it.
+ */
+@media (min-width: 64em) and (max-width: 99.99em) {
+	.post-header-figure {
+		max-width: min(100%, calc(65vh * 16 / 9));
+		margin-inline: auto;
+	}
+}
+
 /* On desktop the logo hangs below the site header; keep the breadcrumbs clear of it. */
 @media (min-width: 87em) {
 	.post-header {
