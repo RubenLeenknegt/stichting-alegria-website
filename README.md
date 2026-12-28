@@ -56,14 +56,39 @@ docker compose exec php bash
 Then go to the theme project root:
 
 ```bash
-cd wp-content/themes/wprig
+cd wp-content/themes/alegria
 ```
 
 Run basic commands:
 
 ```bash
-npm run build:blocks
-npm run build:css
-npm run block:new hero --dynamic --title "Hero"
+npm install
+npm run dev     # build and rebuild on change
+npm run build   # production build
 ```
 
+See `wordpress/wp-content/themes/alegria/README.md` for how the theme is organised.
+
+
+### Todo:
+- Ask for svg version of logo x 
+- Implement svg version of logo in header and nav x
+- Make logo a bit smaller x
+- Add a favicon x
+- Add Contact form x
+- Newsletter sign up form  x
+- Update newsletter archive with sign up form  x
+- Check if both forms work  x
+- Create basic text block for content pages x
+- Basic image block for content pages x
+- Scroll lint block for sponsor logos x
+- Donor box integration
+- Upcoming events block on home page X
+- Upcoming events archive page X
+- Newsletter single x
+- Event single x
+- Full mobile pass of site
+- Minify photos used on site (Currently 15+ MB page load)
+- SMTP setup 
+- Setup outgoing newsletter emails
+- 
